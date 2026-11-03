@@ -1,5 +1,9 @@
 # Simulation viewers: data, models and rebuild
 
+**Status:** Living / Authoritative  
+**Last Verified:** 2026-11-03  
+**Owner / Context:** Portfolio-Code Engineering Simulation Monorepo  
+
 Run `run_suite.cmd` (or `python serve_viewers.py`) to open the hub. Viewers load their results and 3D models from local
 files, so they must be served; opening `viewer.html` directly from disk will not load data.
 

@@ -26,3 +26,4 @@ Consolidated monorepo for Fraser McLellan's thermodynamic, energy systems, whole
 - [`build_all.py`](build_all.py) — Regenerates all viewers and the master hub (`python build_all.py [--force] [--models]`).
 - [`serve_viewers.py`](serve_viewers.py) / [`run_suite.cmd`](run_suite.cmd) — Local HTTP server for the 3D portfolio hub.
 - [`_legacy/`](_legacy/) — Frozen `simcore v0.1.0` functional solver package used by the 8 annual simulation scripts.
+

@@ -11,6 +11,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { LiveLink } from "./live.js";
 
 const CFG = JSON.parse(document.getElementById("viewer-config").textContent);
 const $ = (id) => document.getElementById(id);
@@ -21,6 +22,7 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const S = {
   key: null, sc: null, data: {}, meta: {}, n: 0, k: 0, kf: 0, playing: false,
   speed: 86400, win: [0, 0], pinned: [], focus: null, cache: {}, tab: "overview",
+  live: null,   // channel -> what-if value at the cursor (live.js); null shows the saved run
 };
 
 // ---------------------------------------------------------------- formatting
@@ -31,9 +33,13 @@ function fmt(v, dec = 2) {
   if (a >= 1e4 && dec > 0) dec = 0;
   return v.toLocaleString("en-GB", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
-function val(key, k = S.k) {
+function rawVal(key, k = S.k) {
   const a = S.data[key];
   return a ? a[k] : NaN;
+}
+function val(key, k = S.k) {
+  if (S.live && k === S.k && key in S.live) return S.live[key];
+  return rawVal(key, k);
 }
 function chMeta(key) { return S.meta[key] || { label: key, unit: "", dec: 2 }; }
 function timeOf(i) {
@@ -169,6 +175,7 @@ function aoOn() { const el = document.getElementById("aoToggle"); return !el || 
 
 const parts = {};          // name -> Object3D
 let modelReady = false;
+let modelRoot = null;
 const bindings = [];       // runtime binding objects
 const flows = [];          // particle systems
 let META = { anchors: {}, paths: {} };
@@ -243,6 +250,7 @@ async function loadModel() {
       }
     });
     scene.add(gltf.scene);
+    modelRoot = gltf.scene;
     modelBox = new THREE.Box3().setFromObject(gltf.scene);
     const size = modelBox.getSize(new THREE.Vector3()), c = modelBox.getCenter(new THREE.Vector3());
     placeSun();
@@ -516,9 +524,62 @@ renderer.domElement.addEventListener("pointerup", e => {
   box.innerHTML = `<button class="x" aria-label="Close">×</button><h3>${ud.title || o.name.replace(/_/g, " ")}</h3>
     <p class="note" style="margin:0 0 6px">${ud.spec || ""}</p><dl>${rows.map(([k, v]) => `<dt>${k.replace(/_/g, " ")}</dt><dd>${v}</dd>`).join("")}</dl>
     ${ud.live ? `<h2>Live</h2><dl>${ud.live.split(",").map(k => `<dt>${chMeta(k).label}</dt><dd>${fmt(val(k), chMeta(k).dec)} ${chMeta(k).unit}</dd>`).join("")}</dl>` : ""}`;
+  const solo = document.createElement("button");
+  solo.className = "btn";
+  solo.type = "button";
+  solo.textContent = "Isolate";
+  solo.onclick = () => isolate(o);
+  box.appendChild(solo);
   box.style.display = "block";
   box.querySelector(".x").onclick = () => { box.style.display = "none"; };
 });
+
+// ---- cutaway and isolate (approach from elvarofficial/teardown, MIT). The plane clips the model's materials only, so the
+// ground and sky stay whole; GTAO renders normals with its own material, which needs the same plane or the cut part returns.
+const HIDDEN_LAYER = 1;
+const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+renderer.localClippingEnabled = true;
+function setCut(t) {
+  if (!modelRoot) return;
+  cutPlane.constant = modelBox.max.z - t * (modelBox.max.z - modelBox.min.z);
+  const planes = t > 0 ? [cutPlane] : null;
+  modelRoot.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      m.userData._side ??= m.side;
+      m.clippingPlanes = planes;
+      m.clipShadows = t > 0;
+      m.side = t > 0 ? THREE.DoubleSide : m.userData._side;
+      m.needsUpdate = true;
+    }
+  });
+  for (const f of flows) f.mesh.material.clippingPlanes = planes;
+  gtao.normalMaterial.clippingPlanes = planes;
+  gtao.normalMaterial.side = t > 0 ? THREE.DoubleSide : THREE.FrontSide;
+  gtao.normalMaterial.needsUpdate = true;
+}
+function isolate(target) {
+  const keep = new Set();
+  target?.traverse((o) => keep.add(o));
+  modelRoot.traverse((o) => { if (o.isMesh) o.layers.set(target && !keep.has(o) ? HIDDEN_LAYER : 0); });
+  for (const f of flows) f.mesh.layers.set(target ? HIDDEN_LAYER : 0);
+  $("showAll").hidden = !target;
+}
+{
+  const tools = document.querySelector(".view-tools");
+  const cut = document.createElement("label");
+  cut.className = "btn cutaway";
+  cut.innerHTML = `Cutaway <input id="cut" type="range" min="0" max="1" step="0.01" value="0" aria-label="Cutaway depth">`;
+  cut.querySelector("input").addEventListener("input", (e) => setCut(+e.target.value));
+  const all = document.createElement("button");
+  all.className = "btn";
+  all.id = "showAll";
+  all.type = "button";
+  all.hidden = true;
+  all.textContent = "Show all";
+  all.onclick = () => isolate(null);
+  tools.append(cut, all);
+}
 
 // ---- camera views
 function setView(kind) {
@@ -1016,6 +1077,7 @@ function refresh(force = false) {
   const t = timeOf(S.k);
   $("clock").textContent = S.sc.timeUnit === "years" ? t.short : t.clock;
   $("clockDate").textContent = S.sc.timeUnit === "years" ? `sample ${S.k + 1} / ${S.n}` : t.long;
+  live?.cursor();
   update3D();
   updateSensors(); updateLedger();
   if (force || now - lastRefresh > 90 || !S.playing) {
@@ -1043,6 +1105,11 @@ document.addEventListener("keydown", e => {
   if (e.code === "ArrowRight") seek(S.k + (e.shiftKey ? 24 : 1));
   if (e.code === "ArrowLeft") seek(S.k - (e.shiftKey ? 24 : 1));
 });
+
+// local what-if solves, only when asked for with ?live
+const live = new URLSearchParams(location.search).has("live")
+  ? new LiveLink({ S, rawVal, chMeta, fmt, redraw: () => { update3D(); updateSensors(); updateLedger(); } })
+  : null;
 
 // tabs
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
@@ -1089,6 +1156,6 @@ function loop(now) {
 setView("reset");
 resize();
 loadModel();
-loadScenario(startKey).catch(err => setStatus(`Could not load results (${err}). Serve via run_viewer.cmd.`, true));
+loadScenario(startKey).then(() => live?.start()).catch(err => setStatus(`Could not load results (${err}). Serve via run_viewer.cmd.`, true));
 requestAnimationFrame(loop);
 window.addEventListener("resize", () => { drawChart(); if (S.tab === "diag") drawDiagrams(); });

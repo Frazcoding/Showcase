@@ -1,0 +1,20 @@
+{
+  "server": "http://127.0.0.1:8765",
+  "model": "two_stage",
+  "inputs": {
+    "T_air": {"channel": "T_amb"},
+    "RH": {"channel": "RH"},
+    "T_w_in": {"channel": "T_w_in"},
+    "f": {"channel": "f_lp"},
+    "ua": {"channel": "ua_frac", "scale": 0.01}
+  },
+  "extra": ["m_w", "UA_e", "UA_c", "SH", "SC", "lp_disp", "hp_disp"],
+  "running": {"key": "f", "min": 1},
+  "outputs": {
+    "COP": "cop", "Q_c": "Q_c", "Q_e": "Q_e", "T_w_out": "T_w_out",
+    "Pe": "Pe", "Pi": "Pi", "Pc": "Pc", "Te": "Te", "Ti": "Ti", "Tc": "Tc", "lift": "lift",
+    "pr_lp": "pr_lp", "pr_hp": "pr_hp", "f_hp": "f_hp", "sp5_T": "T_dis_hp"
+  },
+  "states": {"prefix": "sp", "props": ["T", "P", "h", "s", "x"]},
+  "compare": ["COP", "Q_c", "Q_e", "T_w_out", "Pe", "Pi", "Pc", "lift", "f_hp"]
+}

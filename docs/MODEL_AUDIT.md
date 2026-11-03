@@ -1,5 +1,9 @@
 # Model and simulation audit (October 2026 upgrade)
 
+**Status:** Living / Authoritative  
+**Last Verified:** 2026-11-03  
+**Owner / Context:** Portfolio-Code Engineering Simulation Monorepo  
+
 All eight projects were rebuilt with full-year simulations and new physically detailed 3D models. This register
 records what each model now computes, the key assumptions, the headline 2023 results, and the findings that differ
 from earlier documentation. The previous scripts and models are archived in `_archive/pre_upgrade_2026-10-01.zip`.

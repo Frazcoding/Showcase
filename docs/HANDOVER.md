@@ -1,5 +1,9 @@
 # Handover — simulation portfolio upgrade (state at 2026-10-01)
 
+**Status:** Living / Authoritative  
+**Last Verified:** 2026-11-03  
+**Owner / Context:** Portfolio-Code Engineering Simulation Monorepo  
+
 Start here in the next session. Background reading: `VIEWER_DATA.md` (architecture, rebuild) and `MODEL_AUDIT.md`
 (per-project assumptions, results, findings). Pre-upgrade snapshot: `_archive/pre_upgrade_2026-10-01.zip`.
 This folder is **not a git repository**; history relies on kDrive sync and the archive zip.
